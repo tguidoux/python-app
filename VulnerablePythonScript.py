@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import subprocess
 import requests
@@ -11,14 +13,28 @@ def ping():
     result = subprocess.check_output(['ping', '-c', '4', ip])
     return result
 
-USERNAME = 'admin'
-PASSWORD = 'password123'
+# Credentials are never hard-coded in source. They are injected at runtime
+# from the environment / secret store:
+#   ADMIN_USERNAME       - the admin username
+#   ADMIN_PASSWORD_HASH  - "<salt_hex>$<sha256_hex>" where
+#                          sha256_hex = sha256(salt_bytes + password).hexdigest()
+# If they are not provided, authentication fails closed (every login is rejected).
+ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', '')
+ADMIN_PASSWORD_HASH = os.environ.get('ADMIN_PASSWORD_HASH', '')
 
 @app.route('/login', methods=['POST'])
 def login():
     username = request.form['username']
     password = request.form['password']
-    if username == USERNAME and password == PASSWORD:
+    salt_hex, _, digest_hex = ADMIN_PASSWORD_HASH.partition('$')
+    try:
+        salt = bytes.fromhex(salt_hex)
+    except ValueError:
+        salt = b''
+    candidate = hashlib.sha256(salt + password.encode('utf-8')).hexdigest()
+    if (ADMIN_USERNAME and ADMIN_PASSWORD_HASH
+            and hmac.compare_digest(username, ADMIN_USERNAME)
+            and hmac.compare_digest(candidate, digest_hex)):
         return "Login successful"
     else:
         return "Login failed", 401
