@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import subprocess
 import requests
@@ -5,9 +6,30 @@ from flask import Flask, request
 
 app = Flask(__name__)
 
+def is_public_ip(value):
+    """Return True only for valid, publicly routable IP address literals.
+
+    Rejects anything that is not a parseable IP address, and any address
+    that is loopback, private, link-local, multicast, reserved, or
+    unspecified, so the /ping endpoint cannot be used to probe internal
+    or otherwise non-public networks (SSRF).
+    """
+    try:
+        addr = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return not (addr.is_private
+                or addr.is_loopback
+                or addr.is_link_local
+                or addr.is_multicast
+                or addr.is_reserved
+                or addr.is_unspecified)
+
 @app.route('/ping', methods=['GET'])
 def ping():
     ip = request.args.get('ip', '')
+    if not is_public_ip(ip):
+        return "Invalid or non-public IP address", 400
     result = subprocess.check_output(['ping', '-c', '4', ip])
     return result
 
