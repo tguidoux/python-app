@@ -1,6 +1,7 @@
 import os
 import subprocess
 import requests
+from html import escape
 from flask import Flask, request
 
 app = Flask(__name__)
@@ -40,7 +41,9 @@ def get_user():
     user_id = request.args.get('id', '')
     query = "SELECT * FROM users WHERE id = '" + user_id + "'"
     result = run_query(query)  # This function is not defined but simulates a database query
-    return str(result)
+    # Escape any markup in the reflected query so it cannot execute as HTML in
+    # the victim's browser (reflected XSS); the response is served as text/html.
+    return escape(str(result))
 
 def run_query(query):
     # Simulating a database query without proper sanitization (SQL Injection risk)
