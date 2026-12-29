@@ -32,7 +32,7 @@ def unserialize():
 
 @app.route('/requests_example', methods=['GET'])
 def requests_example():
-    response = requests.get('https://example.com')
+    response = requests.get('https://example.com', timeout=10)
     return response.content
 
 @app.route('/user', methods=['GET'])
