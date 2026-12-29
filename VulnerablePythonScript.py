@@ -25,9 +25,12 @@ def login():
 
 @app.route('/unserialize', methods=['POST'])
 def unserialize():
-    import pickle
+    import json
     data = request.data
-    obj = pickle.loads(data)
+    try:
+        obj = json.loads(data)
+    except ValueError:
+        return "Invalid request body: expected a JSON document", 400
     return str(obj)
 
 @app.route('/requests_example', methods=['GET'])
